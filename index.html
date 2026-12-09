@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optical ASCII Workbench — OA-7 Teletype Studio</title>
+  <meta name="description" content="A photometric image-to-ASCII workbench with live teletype playback, optical controls, themes and export tools." />
+  <meta name="theme-color" content="#e9e4d9" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+     :root {
+      --bg-desk: #e9e4d9;
+      --bg-panel: #f5f2eb;
+      --bg-panel-alt: #ede8dc;
+      --border-ink: #c8c0b0;
+      --border-strong: #9c927e;
+      --text-primary: #1f1d18;
+      --text-muted: #5c5649;
+      --accent: #b84323;
+      --accent-hover: #993418;
+      --term-bg: #faf8f2;
+      --term-ink: #1b1915;
+      --term-grid: rgba(120, 110, 90, 0.08);
+      --cursor-color: #b84323;
+    }
+
+    body[data-surface="darkroom"] {
+      --bg-desk: #160c0c;
+      --bg-panel: #1f1111;
+      --bg-panel-alt: #281616;
+      --border-ink: #472525;
+      --border-strong: #6e3838;
+      --text-primary: #f2c4c4;
+      --text-muted: #b07a7a;
+      --accent: #d94141;
+      --accent-hover: #f05454;
+      --term-bg: #120808;
+      --term-ink: #ff5959;
+      --term-grid: rgba(255, 89, 89, 0.06);
+      --cursor-color: #ff7a7a;
+    }
+
+    body[data-surface="phosphor"] {
+      --bg-desk: #0b110d;
+      --bg-panel: #111a14;
+      --bg-panel-alt: #16221a;
+      --border-ink: #273d2e;
+      --border-strong: #3c5e47;
+      --text-primary: #cce8d4;
+      --text-muted: #7da389;
+      --accent: #2ea85b;
+      --accent-hover: #3bc46d;
+      --term-bg: #070d09;
+      --term-ink: #4af686;
+      --term-grid: rgba(74, 246, 134, 0.06);
+      --cursor-color: #82ffad;
+    }
+
+    body {
+      background-color: var(--bg-desk);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      background-image: radial-gradient(var(--border-ink) 0.75px, transparent 0.75px);
+      background-size: 16px 16px;
+    }
+
+    .workbench-panel {
+      background-color: var(--bg-panel);
+      border-color: var(--border-ink);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .workbench-subpanel {
+      background-color: var(--bg-panel-alt);
+      border-color: var(--border-ink);
+    }
+
+    .terminal-surface {
+      background-color: var(--term-bg);
+      color: var(--term-ink);
+      background-image:
+        linear-gradient(to right, var(--term-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--term-grid) 1px, transparent 1px);
+      background-size: 20px 20px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    body[data-surface="phosphor"] #asciiOutput {
+      text-shadow: 0 0 6px rgba(74, 246, 134, 0.35);
+    }
+
+    body[data-surface="darkroom"] #asciiOutput {
+      text-shadow: 0 0 6px rgba(255, 89, 89, 0.3);
+    }
+
+     input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: var(--border-ink);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      background: var(--accent);
+      border: 1.5px solid var(--bg-panel);
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      background: var(--accent);
+      border: 1.5px solid var(--bg-panel);
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+     .typing-cursor {
+      display: inline-block;
+      width: 0.62em;
+      height: 1.05em;
+      background-color: var(--cursor-color);
+      vertical-align: text-bottom;
+      margin-left: 1px;
+      animation: blinkCursor 0.85s steps(2, start) infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+
+     .ruler-strip {
+      background-image: repeating-linear-gradient(
+        to right,
+        var(--border-strong) 0px,
+        var(--border-strong) 1px,
+        transparent 1px,
+        transparent 8px
+      );
+      height: 5px;
+      opacity: 0.45;
+    }
+
+     ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body data-surface="paper" class="min-h-screen flex flex-col selection:bg-amber-600/20">
+
+   <header class="workbench-panel border-b sticky top-0 z-30 shadow-sm">
+    <div class="ruler-strip w-full"></div>
+    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg border overflow-hidden shrink-0 shadow-sm"
+     style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+  <img
+    src="./icon.png"
+    alt="Optical ASCII Workbench Logo"
+    class="w-full h-full object-contain"
+  />
+</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-semibold text-sm sm:text-base tracking-tight">Optical ASCII Workbench</h1>
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded border"
+                  style="border-color: var(--border-ink); color: var(--text-muted);">MODEL IV // TELETYPE</span>
+          </div>
+          <p class="text-xs hidden sm:block" style="color: var(--text-muted);">
+            Photometric halftoning &amp; mechanical character-by-character platen readout
+          </p>
+        </div>
+      </div>
+
+       <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+         <div class="workbench-subpanel border rounded-lg p-1 flex items-center gap-1 text-xs font-medium" role="group" aria-label="Surface Theme">
+          <button type="button" data-theme-btn="paper"
+                  class="surface-btn px-2.5 py-1 rounded-md transition font-mono text-[11px] font-semibold">
+            Archival Paper
+          </button>
+          <button type="button" data-theme-btn="darkroom"
+                  class="surface-btn px-2.5 py-1 rounded-md transition font-mono text-[11px]">
+            Darkroom Red
+          </button>
+          <button type="button" data-theme-btn="phosphor"
+                  class="surface-btn px-2.5 py-1 rounded-md transition font-mono text-[11px]">
+            Phosphor CRT
+          </button>
+        </div>
+
+         <div class="workbench-subpanel border rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+          <button id="muteToggleBtn" type="button"
+                  class="flex items-center gap-1.5 text-xs font-mono font-medium hover:opacity-80 transition"
+                  title="Toggle Mechanical Teletype Sound">
+            <span id="audioIcon" aria-hidden="true">🔊</span>
+            <span id="audioStateLabel">SOUND ON</span>
+          </button>
+          <select id="soundProfileSelect" aria-label="Typing sound style"
+                  class="max-w-[132px] rounded-md border px-2 py-1 text-[11px] font-mono"
+                  style="background-color: var(--bg-panel); border-color: var(--border-strong); color: var(--text-primary);">
+            <option value="mechanical">Mechanical</option>
+            <option value="typewriter">Classic typewriter</option>
+            <option value="soft">Soft keyboard</option>
+            <option value="terminal">Retro terminal</option>
+          </select>
+          <button id="testSoundBtn" type="button" class="text-[11px] font-mono underline" title="Preview selected sound">TEST</button>
+          <input id="volumeSlider" type="range" min="0" max="500" value="365" class="w-16 sm:w-20" aria-label="Teletype Sound Volume" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+   <div id="audioUnlockBanner" class="hidden border-b px-4 py-1.5 text-xs font-mono flex items-center justify-between"
+       style="background-color: var(--bg-panel-alt); border-color: var(--border-ink); color: var(--text-muted);">
+    <span>[AUDIO STANDBY] Click anywhere or press Play to engage mechanical relay sound synthesizer.</span>
+    <button id="unlockAudioBtn" type="button" class="underline font-semibold ml-3" style="color: var(--accent);">Engage Audio</button>
+  </div>
+
+   <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+     <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5">
+
+       <section class="workbench-panel border rounded-xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-mono font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+            01. Input Source &amp; Plate
+          </h2>
+          <div class="flex rounded-md border overflow-hidden text-[11px] font-mono" style="border-color: var(--border-ink);">
+            <button id="modeImageBtn" type="button" class="px-2 py-0.5 font-semibold" style="background-color: var(--accent); color: #fff;">IMAGE</button>
+            <button id="modeTextBtn" type="button" class="px-2 py-0.5" style="background-color: var(--bg-panel-alt);">RAW ASCII</button>
+          </div>
+        </div>
+
+         <div id="imageSourcePanel" class="space-y-2.5">
+           <div id="dropZone"
+               class="border-2 border-dashed rounded-xl p-3.5 text-center transition cursor-pointer hover:opacity-95"
+               style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+            <input id="imageFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+            <button id="uploadTriggerBtn" type="button"
+                    class="w-full py-2.5 px-3 rounded-lg font-medium text-xs sm:text-sm text-white shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                    style="background-color: var(--accent);">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+              </svg>
+              <span>Upload Image File</span>
+            </button>
+            <p class="mt-2 text-[11px] font-mono" style="color: var(--text-muted);">
+              or drag &amp; drop PNG, JPG, WEBP, GIF here
+            </p>
+          </div>
+
+           <div class="flex items-center gap-2.5 pt-1">
+            <div class="w-14 h-14 rounded-lg border overflow-hidden shrink-0 flex items-center justify-center"
+                 style="border-color: var(--border-ink); background-color: var(--term-bg);">
+              <canvas id="sourcePreviewCanvas" width="96" height="96" class="w-full h-full object-contain"></canvas>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-[11px] font-mono uppercase mb-1" style="color: var(--text-muted);">Reference Plates:</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-specimen="sphere"
+                        class="specimen-btn px-2 py-1 rounded border text-[11px] font-mono hover:opacity-85 transition"
+                        style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+                  Plate A: Sphere
+                </button>
+                <button type="button" data-specimen="fern"
+                        class="specimen-btn px-2 py-1 rounded border text-[11px] font-mono hover:opacity-85 transition"
+                        style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+                  Plate B: Fern
+                </button>
+                <button type="button" data-specimen="arch"
+                        class="specimen-btn px-2 py-1 rounded border text-[11px] font-mono hover:opacity-85 transition"
+                        style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+                  Plate C: Arch
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+         <div id="textSourcePanel" class="hidden space-y-2">
+          <label for="rawAsciiInput" class="block text-[11px] font-mono" style="color: var(--text-muted);">
+            Paste pre-made ASCII art below to feed into the teletype platen:
+          </label>
+          <textarea id="rawAsciiInput" rows="6"
+                    class="w-full rounded-lg border p-2 font-mono text-xs focus:outline-none"
+                    style="background-color: var(--term-bg); color: var(--term-ink); border-color: var(--border-strong);"
+                    placeholder="Paste your ASCII art here..."></textarea>
+          <button id="loadRawAsciiBtn" type="button"
+                  class="w-full py-2 px-3 rounded-lg text-xs font-mono font-semibold text-white transition"
+                  style="background-color: var(--accent);">
+            Feed Text into Teletype
+          </button>
+        </div>
+      </section>
+
+       <section id="opticalConverterSection" class="workbench-panel border rounded-xl p-3.5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between border-b pb-2" style="border-color: var(--border-ink);">
+          <div>
+            <h2 class="text-xs font-mono font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+              02. Optical Converter
+            </h2>
+            <p class="text-[10px] font-mono" style="color: var(--text-muted);">Viewport zoom locked during tonal edits</p>
+          </div>
+          <button id="resetImageParamsBtn" type="button"
+                  class="px-2 py-1 rounded border text-[11px] font-mono hover:opacity-80 transition"
+                  style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+            Reset
+          </button>
+        </div>
+
+         <div>
+          <div class="flex justify-between text-xs font-mono mb-1">
+            <label for="colsSlider">Pixel Density (Width)</label>
+            <span id="colsVal" class="font-semibold">110 ch</span>
+          </div>
+          <input id="colsSlider" type="range" min="40" max="220" step="2" value="110" class="w-full" />
+          <div class="flex flex-wrap gap-1.5 mt-2" aria-label="Quick plate sizes">
+            <button type="button" data-cols="70" class="plate-size-btn px-2 py-1 rounded border text-[10px] font-mono" style="border-color:var(--border-ink);background:var(--bg-panel-alt)">Compact</button>
+            <button type="button" data-cols="110" class="plate-size-btn px-2 py-1 rounded border text-[10px] font-mono" style="border-color:var(--border-ink);background:var(--bg-panel-alt)">Standard</button>
+            <button type="button" data-cols="160" class="plate-size-btn px-2 py-1 rounded border text-[10px] font-mono" style="border-color:var(--border-ink);background:var(--bg-panel-alt)">Large</button>
+            <button type="button" data-cols="220" class="plate-size-btn px-2 py-1 rounded border text-[10px] font-mono" style="border-color:var(--border-ink);background:var(--bg-panel-alt)">Maximum</button>
+          </div>
+          <p class="text-[10px] font-mono mt-1" style="color:var(--text-muted)">Resize the generated ASCII plate; height follows the source image ratio.</p>
+        </div>
+
+         <div>
+          <div class="flex justify-between text-xs font-mono mb-1">
+            <label for="brightnessSlider">Brightness</label>
+            <span id="brightnessVal" class="font-semibold">0</span>
+          </div>
+          <input id="brightnessSlider" type="range" min="-100" max="100" step="1" value="0" class="w-full" />
+        </div>
+
+         <div>
+          <div class="flex justify-between text-xs font-mono mb-1">
+            <label for="contrastSlider">Contrast</label>
+            <span id="contrastVal" class="font-semibold">+15</span>
+          </div>
+          <input id="contrastSlider" type="range" min="-100" max="100" step="1" value="15" class="w-full" />
+        </div>
+
+         <div>
+          <div class="flex justify-between text-xs font-mono mb-1">
+            <label for="gammaSlider">Gamma Exposure</label>
+            <span id="gammaVal" class="font-semibold">1.00</span>
+          </div>
+          <input id="gammaSlider" type="range" min="40" max="220" step="2" value="100" class="w-full" />
+        </div>
+
+         <div>
+          <div class="flex justify-between text-xs font-mono mb-1">
+            <label for="sharpnessSlider">Edge Sharpness</label>
+            <span id="sharpnessVal" class="font-semibold">25%</span>
+          </div>
+          <input id="sharpnessSlider" type="range" min="0" max="100" step="5" value="25" class="w-full" />
+        </div>
+
+         <div>
+          <div class="flex justify-between text-xs font-mono mb-1">
+            <label for="aspectSlider">Glyph Aspect Ratio</label>
+            <span id="aspectVal" class="font-semibold">0.52</span>
+          </div>
+          <input id="aspectSlider" type="range" min="35" max="75" step="1" value="52" class="w-full" />
+        </div>
+
+         <div class="space-y-1.5 pt-1 border-t" style="border-color: var(--border-ink);">
+          <label for="rampSelect" class="block text-xs font-mono">Character Density Ramp</label>
+          <select id="rampSelect"
+                  class="w-full rounded-lg border px-2.5 py-1.5 text-xs font-mono focus:outline-none"
+                  style="background-color: var(--bg-panel-alt); border-color: var(--border-strong);">
+            <option value="detailed">Detailed 70-Glyph (Photometric)</option>
+            <option value="standard">Standard 10-Glyph (@%#*+=-:. )</option>
+            <option value="blocks">High-Contrast Blocks (█▓▒░ )</option>
+            <option value="minimal">Minimalist Dots (●◉○· )</option>
+            <option value="custom">Custom Glyph Sequence...</option>
+          </select>
+          <input id="customRampInput" type="text"
+                 aria-label="Custom Character Ramp"
+                 class="w-full rounded-lg border px-2.5 py-1 text-xs font-mono focus:outline-none"
+                 style="background-color: var(--term-bg); color: var(--term-ink); border-color: var(--border-ink);" />
+        </div>
+
+         <div class="grid grid-cols-1 gap-2 pt-1 text-xs font-mono">
+          <label class="flex items-center justify-between cursor-pointer select-none">
+            <span>Invert Ink Polarity</span>
+            <input id="invertToggle" type="checkbox" class="w-4 h-4 rounded accent-amber-700" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer select-none">
+            <span>Floyd-Steinberg Dithering</span>
+            <input id="ditherToggle" type="checkbox" checked class="w-4 h-4 rounded accent-amber-700" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer select-none" title="Replay typing animation whenever a slider moves">
+            <span>Retype on Slider Change</span>
+            <input id="liveRetypeToggle" type="checkbox" class="w-4 h-4 rounded accent-amber-700" />
+          </label>
+        </div>
+      </section>
+    </aside>
+
+     <section class="lg:col-span-8 xl:col-span-9 flex flex-col gap-3 min-w-0">
+
+       <div class="workbench-panel border rounded-xl p-3 shadow-sm flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+           <div class="flex flex-wrap items-center gap-1.5">
+            <button id="playPauseBtn" type="button"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-white shadow-sm flex items-center gap-1.5 transition"
+                    style="background-color: var(--accent);">
+              <span id="playPauseIcon">⏸</span>
+              <span id="playPauseLabel">PAUSE</span>
+            </button>
+
+            <button id="restartBtn" type="button"
+                    class="px-3 py-1.5 rounded-lg border text-xs font-mono font-medium hover:opacity-80 transition"
+                    style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+              ↺ Retype
+            </button>
+
+            <button id="completeBtn" type="button"
+                    class="px-3 py-1.5 rounded-lg border text-xs font-mono font-medium hover:opacity-80 transition"
+                    style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+              ⏭ Load Full Image
+            </button>
+          </div>
+
+           <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+             <div class="flex items-center gap-2">
+              <label for="cpsSlider" style="color: var(--text-muted);">Speed:</label>
+              <input id="cpsSlider" type="range" min="20" max="2000" step="20" value="420" class="w-24 sm:w-28" />
+              <span id="cpsVal" class="w-16 text-right font-semibold">420 c/s</span>
+            </div>
+
+             <select id="revealModeSelect" aria-label="Reveal Unit"
+                    class="rounded-lg border px-2 py-1 text-xs font-mono"
+                    style="background-color: var(--bg-panel-alt); border-color: var(--border-strong);">
+              <option value="char">Char-by-Char</option>
+              <option value="line">Line-by-Line</option>
+            </select>
+
+             <label class="flex items-center gap-1.5 cursor-pointer select-none" title="Fast-forward across empty blank margins">
+              <input id="smartSpaceToggle" type="checkbox" checked class="w-3.5 h-3.5 rounded" />
+              <span>Skip Blanks</span>
+            </label>
+          </div>
+        </div>
+
+         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs font-mono" style="border-color: var(--border-ink);">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none font-medium">
+              <input id="fitScreenToggle" type="checkbox" checked class="w-3.5 h-3.5 rounded" />
+              <span>Fit Plate to Viewport</span>
+            </label>
+
+             <div id="manualZoomGroup" class="hidden items-center gap-1 border rounded-lg px-1.5 py-0.5"
+                 style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+              <button id="zoomOutBtn" type="button" class="px-1.5 py-0.5 font-bold hover:opacity-75" title="Decrease Font Size">−</button>
+              <span id="fontSizeReadout" class="px-1.5">11px</span>
+              <button id="zoomInBtn" type="button" class="px-1.5 py-0.5 font-bold hover:opacity-75" title="Increase Font Size">+</button>
+            </div>
+          </div>
+
+           <div class="flex flex-wrap items-center gap-1.5">
+            <button id="copyAsciiBtn" type="button"
+                    class="px-2.5 py-1 rounded-lg border hover:opacity-80 transition"
+                    style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+              Copy ASCII
+            </button>
+            <button id="downloadTxtBtn" type="button"
+                    class="px-2.5 py-1 rounded-lg border hover:opacity-80 transition"
+                    style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+              Save .TXT
+            </button>
+            <button id="downloadPngBtn" type="button"
+                    class="px-2.5 py-1 rounded-lg border hover:opacity-80 transition"
+                    style="border-color: var(--border-strong); background-color: var(--bg-panel-alt);">
+              Export .PNG
+            </button>
+          </div>
+        </div>
+      </div>
+
+       <div class="workbench-panel border rounded-xl shadow-sm flex-1 flex flex-col overflow-hidden min-h-[440px] lg:min-h-[600px]">
+         <div class="workbench-subpanel border-b px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
+             style="color: var(--text-muted);">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="inline-block w-2 h-2 rounded-full" style="background-color: var(--accent);"></span>
+            <span id="fileNameLabel" class="font-semibold truncate" style="color: var(--text-primary);">plate_a_sphere.png</span>
+            <span>•</span>
+            <span id="gridDimLabel">110 × 57 chars</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="charCountLabel">0 / 0 chars</span>
+            <span id="percentLabel" class="font-semibold" style="color: var(--text-primary);">0%</span>
+          </div>
+        </div>
+
+         <div class="w-full h-1" style="background-color: var(--border-ink);">
+          <div id="progressBar" class="h-full transition-[width] duration-75" style="width: 0%; background-color: var(--accent);"></div>
+        </div>
+
+         <div id="terminalViewport" class="terminal-surface flex-1 overflow-auto p-4 sm:p-6 flex items-center justify-center relative">
+          <pre id="asciiOutput" class="font-mono whitespace-pre leading-[1.08] tracking-normal select-all shrink-0"><span id="typedText"></span><span id="cursorBlock" class="typing-cursor"></span></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1600px] w-full mx-auto px-4 pb-5 pt-1 text-center text-[11px] font-mono" style="color:var(--text-muted)">
+    System Designed &amp; Developed by <span class="font-semibold" style="color:var(--accent)">Aftab Sunny</span>
+    <span class="mx-1">·</span> OA-7 Optical Workbench
+  </footer>
+
+   <div id="toastBox"
+       class="fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg border shadow-lg font-mono text-xs pointer-events-none opacity-0 translate-y-2 transition-all duration-200"
+       style="background-color: var(--bg-panel); border-color: var(--border-strong); color: var(--text-primary);">
+  </div>
+
+  <script>
+     const CHARACTER_RAMPS = {
+      detailed: "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ",
+      standard: "@%#*+=-:. ",
+      blocks: "█▓▒░ ",
+      minimal: "●◉○· ",
+    };
+
+     class OpticalAsciiConverter {
+      constructor() {
+        this.canvas = document.createElement("canvas");
+        this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
+      }
+
+      convert(sourceImage, opts) {
+        const srcW = sourceImage.naturalWidth || sourceImage.width || 100;
+        const srcH = sourceImage.naturalHeight || sourceImage.height || 100;
+
+        const cols = Math.max(10, Math.min(300, Math.round(opts.cols)));
+        const aspectRatio = opts.aspectRatio || 0.52;
+        const rows = Math.max(6, Math.min(900, Math.round((srcH / srcW) * cols * aspectRatio)));
+
+        this.canvas.width = cols;
+        this.canvas.height = rows;
+
+         this.ctx.fillStyle = "#ffffff";
+        this.ctx.fillRect(0, 0, cols, rows);
+        this.ctx.drawImage(sourceImage, 0, 0, cols, rows);
+
+        const imgData = this.ctx.getImageData(0, 0, cols, rows);
+        const pixels = imgData.data;
+        const total = cols * rows;
+        const luma = new Float32Array(total);
+
+         const contrast = Math.max(-100, Math.min(100, opts.contrast));
+        const contrastFactor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+        const brightness = opts.brightness || 0;
+        const invGamma = 1 / Math.max(0.1, opts.gamma || 1.0);
+
+         for (let i = 0; i < total; i++) {
+          const idx = i * 4;
+           let y = 0.2126 * pixels[idx] + 0.7152 * pixels[idx + 1] + 0.0722 * pixels[idx + 2];
+
+           y += brightness * 1.28;
+
+           y = contrastFactor * (y - 128) + 128;
+
+           y = Math.max(0, Math.min(255, y));
+
+           y = 255 * Math.pow(y / 255, invGamma);
+
+          luma[i] = y;
+        }
+
+         let working = luma;
+        const sharpAmount = (opts.sharpness || 0) / 100;
+        if (sharpAmount > 0.01 && cols > 3 && rows > 3) {
+          working = new Float32Array(total);
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const i = r * cols + c;
+              if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
+                working[i] = luma[i];
+                continue;
+              }
+              const center = luma[i] * 5;
+              const neighbors =
+                luma[i - 1] +
+                luma[i + 1] +
+                luma[i - cols] +
+                luma[i + cols];
+              const sharpened = center - neighbors;
+              const blended = luma[i] * (1 - sharpAmount * 0.65) + sharpened * (sharpAmount * 0.65);
+              working[i] = Math.max(0, Math.min(255, blended));
+            }
+          }
+        }
+
+         if (opts.invert) {
+          for (let i = 0; i < total; i++) {
+            working[i] = 255 - working[i];
+          }
+        }
+
+         const ramp = opts.ramp && opts.ramp.length > 0 ? opts.ramp : CHARACTER_RAMPS.detailed;
+        const maxRampIdx = ramp.length - 1;
+        const outputLines = new Array(rows);
+
+        if (opts.dither && maxRampIdx > 0) {
+          const buf = new Float32Array(working);
+          for (let r = 0; r < rows; r++) {
+            let line = "";
+            for (let c = 0; c < cols; c++) {
+              const i = r * cols + c;
+              const oldVal = Math.max(0, Math.min(255, buf[i]));
+              const scaled = (oldVal / 255) * maxRampIdx;
+              const rampIdx = Math.round(scaled);
+              const quantizedVal = (rampIdx / maxRampIdx) * 255;
+              const err = oldVal - quantizedVal;
+
+              line += ramp[rampIdx];
+
+              if (c + 1 < cols) buf[i + 1] += err * (7 / 16);
+              if (r + 1 < rows) {
+                if (c > 0) buf[i + cols - 1] += err * (3 / 16);
+                buf[i + cols] += err * (5 / 16);
+                if (c + 1 < cols) buf[i + cols + 1] += err * (1 / 16);
+              }
+            }
+            outputLines[r] = line;
+          }
+        } else {
+          for (let r = 0; r < rows; r++) {
+            let line = "";
+            for (let c = 0; c < cols; c++) {
+              const val = Math.max(0, Math.min(255, working[r * cols + c]));
+              const rampIdx = Math.round((val / 255) * maxRampIdx);
+              line += ramp[rampIdx];
+            }
+            outputLines[r] = line;
+          }
+        }
+
+        return outputLines.join("\n");
+      }
+    }
+
+     class TeletypeAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.noiseBuffer = null;
+        this.muted = false;
+        this.volume = 0.65;
+        this.lastTickTime = 0;
+        this.profile = "mechanical";
+      }
+
+      setProfile(profile) {
+        this.profile = ["mechanical", "typewriter", "soft", "terminal"].includes(profile) ? profile : "mechanical";
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.createNoiseBuffer();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      isSuspended() {
+        return !this.ctx || this.ctx.state === "suspended";
+      }
+
+      createNoiseBuffer() {
+        if (!this.ctx) return;
+        const sampleRate = this.ctx.sampleRate;
+        const length = Math.floor(sampleRate * 0.05);
+        const buffer = this.ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+           data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleRate * 0.008));
+        }
+        this.noiseBuffer = buffer;
+      }
+
+      playKeystroke(char = "x", isNewline = false) {
+        if (this.muted || this.volume <= 0.01) return;
+        if (!this.ctx) this.init();
+        if (!this.ctx || this.ctx.state !== "running") return;
+
+        const now = this.ctx.currentTime;
+         if (!isNewline && now - this.lastTickTime < 0.018) return;
+        this.lastTickTime = now;
+
+        const profileGain = { mechanical: 0.28, typewriter: 0.34, soft: 0.16, terminal: 0.20 }[this.profile] || 0.28;
+        const masterGain = this.volume * profileGain;
+
+        if (isNewline) {
+           const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = this.profile === "terminal" ? "square" : "triangle";
+          const returnPitch = this.profile === "typewriter" ? 220 : this.profile === "soft" ? 120 : 165;
+          osc.frequency.setValueAtTime(returnPitch, now);
+          osc.frequency.exponentialRampToValueAtTime(this.profile === "soft" ? 75 : 62, now + 0.065);
+
+          gain.gain.setValueAtTime(masterGain * 0.9, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.075);
+          return;
+        }
+
+         if (this.noiseBuffer) {
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.noiseBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = this.profile === "terminal" ? "highpass" : "bandpass";
+           const jitter = ((char.charCodeAt(0) % 13) - 6) * 35;
+          const baseTone = this.profile === "soft" ? 1150 : this.profile === "typewriter" ? 2600 : this.profile === "terminal" ? 1750 : 2100;
+          filter.frequency.setValueAtTime(baseTone + jitter, now);
+          filter.Q.setValueAtTime(this.profile === "soft" ? 0.8 : 2.4, now);
+
+          const nGain = this.ctx.createGain();
+          const isSpace = char === " ";
+          const strikeLevel = isSpace ? masterGain * 0.42 : masterGain * 0.85;
+          nGain.gain.setValueAtTime(strikeLevel, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+        }
+
+         const clickOsc = this.ctx.createOscillator();
+        const clickGain = this.ctx.createGain();
+        clickOsc.type = this.profile === "terminal" ? "square" : this.profile === "typewriter" ? "triangle" : "sine";
+        const baseClick = this.profile === "soft" ? 220 : this.profile === "typewriter" ? 470 : 340;
+        clickOsc.frequency.setValueAtTime(baseClick + (char.charCodeAt(0) % 7) * 18, now);
+        clickOsc.frequency.exponentialRampToValueAtTime(this.profile === "soft" ? 130 : 95, now + 0.018);
+
+        clickGain.gain.setValueAtTime(masterGain * 0.45, now);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+
+        clickOsc.connect(clickGain);
+        clickGain.connect(this.ctx.destination);
+        clickOsc.start(now);
+        clickOsc.stop(now + 0.022);
+      }
+
+      playCompletionChime() {
+        if (this.muted || this.volume <= 0.01) return;
+        if (!this.ctx) this.init();
+        if (!this.ctx || this.ctx.state !== "running") return;
+
+        const now = this.ctx.currentTime;
+        const notes = [880, 1318.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          const start = now + idx * 0.07;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(this.volume * 0.14, start);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.32);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.34);
+        });
+      }
+    }
+
+     function generateSpecimenCanvas(type) {
+      const c = document.createElement("canvas");
+      c.width = 480;
+      c.height = 480;
+      const ctx = c.getContext("2d");
+
+       ctx.fillStyle = "#f2efe8";
+      ctx.fillRect(0, 0, 480, 480);
+
+      if (type === "sphere") {
+         const shadowGrad = ctx.createRadialGradient(255, 395, 10, 255, 395, 165);
+        shadowGrad.addColorStop(0, "rgba(20, 20, 20, 0.65)");
+        shadowGrad.addColorStop(1, "rgba(20, 20, 20, 0)");
+        ctx.fillStyle = shadowGrad;
+        ctx.beginPath();
+        ctx.ellipse(255, 395, 165, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+         const sphereGrad = ctx.createRadialGradient(180, 165, 18, 240, 230, 165);
+        sphereGrad.addColorStop(0, "#ffffff");
+        sphereGrad.addColorStop(0.22, "#dcdcdc");
+        sphereGrad.addColorStop(0.58, "#6e6e6e");
+        sphereGrad.addColorStop(0.88, "#1c1c1c");
+        sphereGrad.addColorStop(1, "#383838");
+
+        ctx.fillStyle = sphereGrad;
+        ctx.beginPath();
+        ctx.arc(240, 230, 160, 0, Math.PI * 2);
+        ctx.fill();
+
+         ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(240, 230, 158, 44, -0.22, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (type === "fern") {
+         ctx.fillStyle = "#f6f4ee";
+        ctx.fillRect(0, 0, 480, 480);
+
+        ctx.strokeStyle = "#1c241b";
+        ctx.lineCap = "round";
+
+         ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(110, 445);
+        ctx.quadraticCurveTo(210, 240, 365, 50);
+        ctx.stroke();
+
+         const steps = 26;
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const x = (1 - t) * (1 - t) * 110 + 2 * (1 - t) * t * 210 + t * t * 365;
+          const y = (1 - t) * (1 - t) * 445 + 2 * (1 - t) * t * 240 + t * t * 50;
+          const envelope = Math.sin(t * Math.PI) * 115 + 14;
+
+          [-1, 1].forEach((side) => {
+            const angle = -0.82 + side * 0.92;
+            const ex = x + Math.cos(angle) * envelope;
+            const ey = y + Math.sin(angle) * envelope;
+
+            ctx.fillStyle = i % 2 === 0 ? "#242e22" : "#3a4737";
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.quadraticCurveTo(
+              (x + ex) / 2 - side * 12,
+              (y + ey) / 2 - 14,
+              ex,
+              ey
+            );
+            ctx.quadraticCurveTo(
+              (x + ex) / 2 + side * 8,
+              (y + ey) / 2 + 12,
+              x,
+              y
+            );
+            ctx.fill();
+          });
+        }
+      } else if (type === "arch") {
+         ctx.fillStyle = "#e8e3d8";
+        ctx.fillRect(0, 0, 480, 480);
+
+        for (let layer = 0; layer < 6; layer++) {
+          const inset = layer * 26;
+          const shade = Math.max(18, 215 - layer * 34);
+          ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+          ctx.beginPath();
+          ctx.moveTo(70 + inset, 445);
+          ctx.lineTo(70 + inset, 220);
+          ctx.arc(240, 220, Math.max(20, 170 - inset), Math.PI, 0, false);
+          ctx.lineTo(410 - inset, 445);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+         ctx.strokeStyle = "rgba(30,30,30,0.45)";
+        ctx.lineWidth = 2;
+        for (let y = 250; y <= 430; y += 36) {
+          ctx.beginPath();
+          ctx.moveTo(40, y);
+          ctx.lineTo(96, y);
+          ctx.moveTo(384, y);
+          ctx.lineTo(440, y);
+          ctx.stroke();
+        }
+      }
+
+      return c;
+    }
+
+     const el = {
+      body: document.body,
+      themeBtns: document.querySelectorAll(".surface-btn"),
+      muteToggleBtn: document.getElementById("muteToggleBtn"),
+      audioIcon: document.getElementById("audioIcon"),
+      audioStateLabel: document.getElementById("audioStateLabel"),
+      volumeSlider: document.getElementById("volumeSlider"),
+      soundProfileSelect: document.getElementById("soundProfileSelect"),
+      testSoundBtn: document.getElementById("testSoundBtn"),
+      plateSizeBtns: document.querySelectorAll(".plate-size-btn"),
+      audioUnlockBanner: document.getElementById("audioUnlockBanner"),
+      unlockAudioBtn: document.getElementById("unlockAudioBtn"),
+
+      modeImageBtn: document.getElementById("modeImageBtn"),
+      modeTextBtn: document.getElementById("modeTextBtn"),
+      imageSourcePanel: document.getElementById("imageSourcePanel"),
+      textSourcePanel: document.getElementById("textSourcePanel"),
+      opticalConverterSection: document.getElementById("opticalConverterSection"),
+
+      dropZone: document.getElementById("dropZone"),
+      imageFileInput: document.getElementById("imageFileInput"),
+      uploadTriggerBtn: document.getElementById("uploadTriggerBtn"),
+      sourcePreviewCanvas: document.getElementById("sourcePreviewCanvas"),
+      specimenBtns: document.querySelectorAll(".specimen-btn"),
+
+      rawAsciiInput: document.getElementById("rawAsciiInput"),
+      loadRawAsciiBtn: document.getElementById("loadRawAsciiBtn"),
+
+      colsSlider: document.getElementById("colsSlider"),
+      colsVal: document.getElementById("colsVal"),
+      brightnessSlider: document.getElementById("brightnessSlider"),
+      brightnessVal: document.getElementById("brightnessVal"),
+      contrastSlider: document.getElementById("contrastSlider"),
+      contrastVal: document.getElementById("contrastVal"),
+      gammaSlider: document.getElementById("gammaSlider"),
+      gammaVal: document.getElementById("gammaVal"),
+      sharpnessSlider: document.getElementById("sharpnessSlider"),
+      sharpnessVal: document.getElementById("sharpnessVal"),
+      aspectSlider: document.getElementById("aspectSlider"),
+      aspectVal: document.getElementById("aspectVal"),
+      rampSelect: document.getElementById("rampSelect"),
+      customRampInput: document.getElementById("customRampInput"),
+      invertToggle: document.getElementById("invertToggle"),
+      ditherToggle: document.getElementById("ditherToggle"),
+      liveRetypeToggle: document.getElementById("liveRetypeToggle"),
+      resetImageParamsBtn: document.getElementById("resetImageParamsBtn"),
+
+      playPauseBtn: document.getElementById("playPauseBtn"),
+      playPauseIcon: document.getElementById("playPauseIcon"),
+      playPauseLabel: document.getElementById("playPauseLabel"),
+      restartBtn: document.getElementById("restartBtn"),
+      completeBtn: document.getElementById("completeBtn"),
+      cpsSlider: document.getElementById("cpsSlider"),
+      cpsVal: document.getElementById("cpsVal"),
+      revealModeSelect: document.getElementById("revealModeSelect"),
+      smartSpaceToggle: document.getElementById("smartSpaceToggle"),
+
+      fitScreenToggle: document.getElementById("fitScreenToggle"),
+      manualZoomGroup: document.getElementById("manualZoomGroup"),
+      zoomOutBtn: document.getElementById("zoomOutBtn"),
+      fontSizeReadout: document.getElementById("fontSizeReadout"),
+      zoomInBtn: document.getElementById("zoomInBtn"),
+
+      copyAsciiBtn: document.getElementById("copyAsciiBtn"),
+      downloadTxtBtn: document.getElementById("downloadTxtBtn"),
+      downloadPngBtn: document.getElementById("downloadPngBtn"),
+
+      fileNameLabel: document.getElementById("fileNameLabel"),
+      gridDimLabel: document.getElementById("gridDimLabel"),
+      charCountLabel: document.getElementById("charCountLabel"),
+      percentLabel: document.getElementById("percentLabel"),
+      progressBar: document.getElementById("progressBar"),
+
+      terminalViewport: document.getElementById("terminalViewport"),
+      asciiOutput: document.getElementById("asciiOutput"),
+      typedText: document.getElementById("typedText"),
+      cursorBlock: document.getElementById("cursorBlock"),
+      toastBox: document.getElementById("toastBox"),
+    };
+
+    const converter = new OpticalAsciiConverter();
+    const audioEngine = new TeletypeAudioEngine();
+    let fontMeasureSpan = null;
+    let toastTimer = null;
+
+    const state = {
+      sourceMode: "image",       // 'image' | 'text'
+      currentImage: null,        // HTMLImageElement or HTMLCanvasElement
+      currentFileName: "plate_a_sphere.png",
+      surfaceTheme: "paper",     // 'paper' | 'darkroom' | 'phosphor'
+       imageOpts: {
+        cols: 110,
+        brightness: 0,
+        contrast: 15,
+        gamma: 1.0,
+        sharpness: 25,
+        aspectRatio: 0.52,
+        ramp: CHARACTER_RAMPS.detailed,
+        invert: false,
+        dither: true,
+      },
+       fullText: "",
+      lines: [],
+      maxCols: 0,
+      lockedFontSize: null,
+      lastMeasuredCols: 0,
+      lastMeasuredRows: 0,
+      currentIndex: 0,
+      isPlaying: false,
+      isComplete: false,
+      revealMode: "char",        // 'char' | 'line'
+      cps: 420,
+      smartWhitespace: true,
+      fitToScreen: true,
+      manualFontSize: 11,
+      lastFrameTime: 0,
+      charAccumulator: 0,
+      rafId: null,
+    };
+
+     el.customRampInput.value = CHARACTER_RAMPS.detailed;
+
+     function showToast(msg) {
+      el.toastBox.textContent = msg;
+      el.toastBox.classList.remove("opacity-0", "translate-y-2");
+      el.toastBox.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toastBox.classList.add("opacity-0", "translate-y-2");
+        el.toastBox.classList.remove("opacity-100", "translate-y-0");
+      }, 2400);
+    }
+
+     function updateSourceThumbnail(img) {
+      const ctx = el.sourcePreviewCanvas.getContext("2d");
+      const w = el.sourcePreviewCanvas.width;
+      const h = el.sourcePreviewCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const scale = Math.min(w / iw, h / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    }
+
+     function checkAudioBanner() {
+      if (!audioEngine.muted && audioEngine.isSuspended()) {
+        el.audioUnlockBanner.classList.remove("hidden");
+      } else {
+        el.audioUnlockBanner.classList.add("hidden");
+      }
+    }
+
+     function loadImageSource(img, fileName) {
+      state.sourceMode = "image";
+      state.currentImage = img;
+      state.currentFileName = fileName;
+      updateSourceThumbnail(img);
+
+      const asciiArt = converter.convert(img, state.imageOpts);
+      setAsciiText(asciiArt, fileName, true, false, { forceRescale: true });
+    }
+
+     function handleOpticalParamChange(options = {}) {
+      if (state.sourceMode !== "image" || !state.currentImage) return;
+      const { forceRescale = false } = options;
+      const asciiArt = converter.convert(state.currentImage, state.imageOpts);
+      const shouldRetype = el.liveRetypeToggle.checked;
+      setAsciiText(asciiArt, state.currentFileName, shouldRetype, !shouldRetype, { forceRescale });
+    }
+
+     function setAsciiText(text, fileName, autoPlay = true, showCompleteImmediately = false, layoutOpts = {}) {
+      const { forceRescale = false } = layoutOpts;
+      const prevScrollLeft = el.terminalViewport.scrollLeft;
+      const prevScrollTop = el.terminalViewport.scrollTop;
+      const prevIndex = state.currentIndex;
+      const wasPlaying = state.isPlaying;
+      const wasComplete = state.isComplete;
+
+      state.fullText = text;
+      state.lines = text.split("\n");
+      state.maxCols = state.lines.reduce((max, l) => Math.max(max, l.length), 0);
+
+      el.fileNameLabel.textContent = fileName;
+      el.gridDimLabel.textContent = `${state.maxCols} × ${state.lines.length} chars`;
+      updateAutoFontSize({ force: forceRescale });
+
+      if (showCompleteImmediately) {
+        if (wasPlaying && !autoPlay) {
+           const clampedIdx = Math.min(prevIndex, state.fullText.length);
+          state.currentIndex = clampedIdx;
+          state.isComplete = clampedIdx >= state.fullText.length && state.fullText.length > 0;
+          el.typedText.textContent = state.fullText.slice(0, state.currentIndex);
+          el.cursorBlock.style.display = state.isComplete ? "none" : "inline-block";
+          updateProgressUI();
+          updatePlaybackUI();
+          el.terminalViewport.scrollLeft = prevScrollLeft;
+          el.terminalViewport.scrollTop = prevScrollTop;
+          return;
+        }
+
+        if (wasComplete && !autoPlay) {
+          completeInstantly({ silent: true });
+          el.terminalViewport.scrollLeft = prevScrollLeft;
+          el.terminalViewport.scrollTop = prevScrollTop;
+          return;
+        }
+
+        state.currentIndex = state.fullText.length;
+        state.isPlaying = false;
+        state.isComplete = true;
+        el.typedText.textContent = state.fullText;
+        el.cursorBlock.style.display = "none";
+        updateProgressUI();
+        updatePlaybackUI();
+        el.terminalViewport.scrollLeft = prevScrollLeft;
+        el.terminalViewport.scrollTop = prevScrollTop;
+        return;
+      }
+
+      state.currentIndex = 0;
+      state.charAccumulator = 0;
+      state.isComplete = false;
+      el.typedText.textContent = "";
+      el.cursorBlock.style.display = "inline-block";
+      updateProgressUI();
+
+      if (autoPlay) {
+        startPlayback();
+      } else {
+        pausePlayback();
+      }
+      el.terminalViewport.scrollLeft = prevScrollLeft;
+      el.terminalViewport.scrollTop = prevScrollTop;
+    }
+
+     function getMonospaceMetrics() {
+      if (!fontMeasureSpan) {
+        fontMeasureSpan = document.createElement("span");
+        fontMeasureSpan.className = "font-mono whitespace-pre leading-[1.08] tracking-normal";
+        fontMeasureSpan.style.position = "fixed";
+        fontMeasureSpan.style.visibility = "hidden";
+        fontMeasureSpan.style.pointerEvents = "none";
+        fontMeasureSpan.style.left = "-9999px";
+        fontMeasureSpan.style.top = "-9999px";
+        fontMeasureSpan.style.fontSize = "100px";
+        fontMeasureSpan.textContent = "X".repeat(20);
+        document.body.appendChild(fontMeasureSpan);
+      }
+      const rect = fontMeasureSpan.getBoundingClientRect();
+      const charWidthRatio = rect.width > 0 ? (rect.width / 20) / 100 : 0.602;
+      const lineHeightRatio = rect.height > 0 ? rect.height / 100 : 1.08;
+      return { charWidthRatio, lineHeightRatio };
+    }
+
+     function updateAutoFontSize(opts = {}) {
+      const { force = false } = opts;
+
+      if (!state.fitToScreen) {
+        state.lockedFontSize = state.manualFontSize;
+        el.asciiOutput.style.fontSize = `${state.manualFontSize}px`;
+        return;
+      }
+      if (!state.maxCols || !state.lines.length) return;
+
+      const dimsChanged =
+        state.maxCols !== state.lastMeasuredCols ||
+        state.lines.length !== state.lastMeasuredRows;
+
+      if (!force && !dimsChanged && state.lockedFontSize !== null) {
+        el.asciiOutput.style.fontSize = `${state.lockedFontSize}px`;
+        return;
+      }
+
+      const styles = window.getComputedStyle(el.terminalViewport);
+      const padX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+      const padY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+
+      const availW = Math.max(180, el.terminalViewport.clientWidth - padX - 8);
+      const availH = Math.max(180, el.terminalViewport.clientHeight - padY - 8);
+
+      const { charWidthRatio, lineHeightRatio } = getMonospaceMetrics();
+      const sizeByW = availW / (state.maxCols * charWidthRatio);
+      const sizeByH = availH / (state.lines.length * lineHeightRatio);
+      const clamped = Math.max(4, Math.min(16, Math.min(sizeByW, sizeByH)));
+      const rounded = Number(clamped.toFixed(2));
+
+      state.lockedFontSize = rounded;
+      state.lastMeasuredCols = state.maxCols;
+      state.lastMeasuredRows = state.lines.length;
+      el.asciiOutput.style.fontSize = `${rounded}px`;
+    }
+
+     function startPlayback() {
+      if (!state.fullText.length) {
+        showToast("Load an image or paste ASCII text first.");
+        return;
+      }
+      audioEngine.init();
+      checkAudioBanner();
+
+      if (state.isComplete) {
+        state.currentIndex = 0;
+        state.isComplete = false;
+        el.typedText.textContent = "";
+        el.cursorBlock.style.display = "inline-block";
+      }
+
+      state.isPlaying = true;
+      state.lastFrameTime = performance.now();
+      updatePlaybackUI();
+
+      if (!state.rafId) {
+        state.rafId = requestAnimationFrame(animationLoop);
+      }
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      updatePlaybackUI();
+    }
+
+    function completeInstantly(opts = {}) {
+      const { silent = false } = opts;
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      state.currentIndex = state.fullText.length;
+      state.isPlaying = false;
+      state.isComplete = true;
+      el.typedText.textContent = state.fullText;
+      el.cursorBlock.style.display = "none";
+      updateProgressUI();
+      updatePlaybackUI();
+      if (!silent) {
+        audioEngine.playCompletionChime();
+      }
+    }
+
+    function updatePlaybackUI() {
+      if (state.isPlaying) {
+        el.playPauseIcon.textContent = "⏸";
+        el.playPauseLabel.textContent = "PAUSE";
+      } else {
+        el.playPauseIcon.textContent = "▶";
+        el.playPauseLabel.textContent = state.isComplete ? "REPLAY" : "RESUME";
+      }
+    }
+
+    function updateProgressUI() {
+      const total = state.fullText.length;
+      const cur = state.currentIndex;
+      const pct = total > 0 ? Math.min(100, Math.round((cur / total) * 100)) : 0;
+      el.charCountLabel.textContent = `${cur.toLocaleString()} / ${total.toLocaleString()} chars`;
+      el.percentLabel.textContent = `${pct}%`;
+      el.progressBar.style.width = `${pct}%`;
+    }
+
+     function animationLoop(now) {
+      if (!state.isPlaying) {
+        state.rafId = null;
+        return;
+      }
+
+      const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+      state.lastFrameTime = now;
+      state.charAccumulator += dt * state.cps;
+
+      let steps = Math.floor(state.charAccumulator);
+      if (steps > 0) {
+        state.charAccumulator -= steps;
+        const len = state.fullText.length;
+        let lastChar = "";
+        let hitNewline = false;
+
+        if (state.revealMode === "line") {
+           const linesToAdvance = Math.max(1, Math.ceil(steps / Math.max(20, state.maxCols * 0.5)));
+          for (let l = 0; l < linesToAdvance && state.currentIndex < len; l++) {
+            const nextNl = state.fullText.indexOf("\n", state.currentIndex);
+            if (nextNl === -1) {
+              state.currentIndex = len;
+            } else {
+              state.currentIndex = nextNl + 1;
+              hitNewline = true;
+            }
+          }
+          lastChar = "\n";
+        } else {
+           while (steps > 0 && state.currentIndex < len) {
+            const ch = state.fullText[state.currentIndex];
+            state.currentIndex++;
+            lastChar = ch;
+            if (ch === "\n") {
+              hitNewline = true;
+              steps--;
+            } else if (state.smartWhitespace && ch === " ") {
+               while (state.currentIndex < len && state.fullText[state.currentIndex] === " ") {
+                state.currentIndex++;
+              }
+              steps -= 0.25;
+            } else {
+              steps--;
+            }
+          }
+        }
+
+        el.typedText.textContent = state.fullText.slice(0, state.currentIndex);
+        updateProgressUI();
+
+        if (lastChar) {
+          audioEngine.playKeystroke(lastChar, hitNewline);
+        }
+
+        if (state.currentIndex >= len) {
+          state.isPlaying = false;
+          state.isComplete = true;
+          el.cursorBlock.style.display = "none";
+          updatePlaybackUI();
+          audioEngine.playCompletionChime();
+          state.rafId = null;
+          return;
+        }
+      }
+
+      state.rafId = requestAnimationFrame(animationLoop);
+    }
+
+     function applySurfaceTheme(theme) {
+      state.surfaceTheme = theme;
+      el.body.setAttribute("data-surface", theme);
+
+      el.themeBtns.forEach((btn) => {
+        const active = btn.dataset.themeBtn === theme;
+        if (active) {
+          btn.style.backgroundColor = "var(--accent)";
+          btn.style.color = "#ffffff";
+          btn.classList.add("font-semibold");
+        } else {
+          btn.style.backgroundColor = "transparent";
+          btn.style.color = "var(--text-primary)";
+          btn.classList.remove("font-semibold");
+        }
+      });
+
+       const shouldInvert = theme !== "paper";
+      if (el.invertToggle.checked !== shouldInvert) {
+        el.invertToggle.checked = shouldInvert;
+        state.imageOpts.invert = shouldInvert;
+        if (state.sourceMode === "image" && state.currentImage) {
+          const asciiArt = converter.convert(state.currentImage, state.imageOpts);
+          setAsciiText(asciiArt, state.currentFileName, false, true, { forceRescale: false });
+        }
+      }
+    }
+
+    el.themeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applySurfaceTheme(btn.dataset.themeBtn);
+      });
+    });
+
+     el.soundProfileSelect.addEventListener("change", (e) => {
+      audioEngine.setProfile(e.target.value);
+      audioEngine.init();
+      audioEngine.playKeystroke("A", false);
+      showToast(`Sound profile: ${e.target.selectedOptions[0].text}`);
+      checkAudioBanner();
+    });
+
+    el.testSoundBtn.addEventListener("click", () => {
+      audioEngine.init();
+      if (audioEngine.muted) {
+        audioEngine.muted = false;
+        el.audioIcon.textContent = "🔊";
+        el.audioStateLabel.textContent = "SOUND ON";
+      }
+      audioEngine.playKeystroke("T", false);
+      window.setTimeout(() => audioEngine.playKeystroke("Y", false), 110);
+      window.setTimeout(() => audioEngine.playKeystroke("P", false), 220);
+      window.setTimeout(() => audioEngine.playKeystroke("\\n", true), 340);
+      checkAudioBanner();
+    });
+
+    el.plateSizeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cols = Number(btn.dataset.cols);
+        state.imageOpts.cols = cols;
+        el.colsSlider.value = String(cols);
+        el.colsVal.textContent = `${cols} ch`;
+        handleOpticalParamChange({ forceRescale: true });
+        showToast(`Plate resized to ${cols} columns.`);
+      });
+    });
+
+    el.muteToggleBtn.addEventListener("click", () => {
+      audioEngine.init();
+      audioEngine.muted = !audioEngine.muted;
+      el.audioIcon.textContent = audioEngine.muted ? "🔇" : "🔊";
+      el.audioStateLabel.textContent = audioEngine.muted ? "MUTED" : "SOUND ON";
+      checkAudioBanner();
+    });
+
+    el.volumeSlider.addEventListener("input", (e) => {
+      audioEngine.init();
+      audioEngine.volume = Number(e.target.value) / 100;
+      if (audioEngine.volume > 0 && audioEngine.muted) {
+        audioEngine.muted = false;
+        el.audioIcon.textContent = "🔊";
+        el.audioStateLabel.textContent = "SOUND ON";
+      }
+      checkAudioBanner();
+    });
+
+    el.unlockAudioBtn.addEventListener("click", () => {
+      audioEngine.init();
+      audioEngine.playKeystroke("A", false);
+      checkAudioBanner();
+    });
+
+     el.modeImageBtn.addEventListener("click", () => {
+      state.sourceMode = "image";
+      el.modeImageBtn.style.backgroundColor = "var(--accent)";
+      el.modeImageBtn.style.color = "#fff";
+      el.modeTextBtn.style.backgroundColor = "var(--bg-panel-alt)";
+      el.modeTextBtn.style.color = "var(--text-primary)";
+      el.imageSourcePanel.classList.remove("hidden");
+      el.opticalConverterSection.classList.remove("hidden");
+      el.textSourcePanel.classList.add("hidden");
+      if (state.currentImage) {
+        loadImageSource(state.currentImage, state.currentFileName);
+      }
+    });
+
+    el.modeTextBtn.addEventListener("click", () => {
+      state.sourceMode = "text";
+      el.modeTextBtn.style.backgroundColor = "var(--accent)";
+      el.modeTextBtn.style.color = "#fff";
+      el.modeImageBtn.style.backgroundColor = "var(--bg-panel-alt)";
+      el.modeImageBtn.style.color = "var(--text-primary)";
+      el.textSourcePanel.classList.remove("hidden");
+      el.imageSourcePanel.classList.add("hidden");
+      el.opticalConverterSection.classList.add("hidden");
+      if (!el.rawAsciiInput.value.trim() && state.fullText) {
+        el.rawAsciiInput.value = state.fullText;
+      }
+    });
+
+    el.loadRawAsciiBtn.addEventListener("click", () => {
+      const raw = el.rawAsciiInput.value;
+      if (!raw.trim()) {
+        showToast("Paste ASCII characters first.");
+        return;
+      }
+      setAsciiText(raw, "custom_paste.txt", true, false, { forceRescale: true });
+    });
+
+     function handleImageFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showToast("Please select a valid PNG, JPG, WEBP, or GIF image.");
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        showToast("Image is larger than 20 MB. Please choose a smaller file.");
+        return;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        loadImageSource(img, file.name);
+        showToast(`Loaded "${file.name}" onto teletype platen.`);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        showToast("This image could not be decoded. Try PNG, JPG or WEBP.");
+      };
+      img.src = objectUrl;
+    }
+
+    el.uploadTriggerBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      el.imageFileInput.click();
+    });
+
+    el.dropZone.addEventListener("click", () => {
+      el.imageFileInput.click();
+    });
+
+    el.imageFileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImageFile(e.target.files[0]);
+        e.target.value = "";
+      }
+    });
+
+    el.dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      el.dropZone.style.borderColor = "var(--accent)";
+    });
+
+    el.dropZone.addEventListener("dragleave", () => {
+      el.dropZone.style.borderColor = "var(--border-strong)";
+    });
+
+    el.dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      el.dropZone.style.borderColor = "var(--border-strong)";
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+     el.specimenBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.specimen;
+        const canvas = generateSpecimenCanvas(key);
+        const names = {
+          sphere: "plate_a_sphere.png",
+          fern: "plate_b_fern.png",
+          arch: "plate_c_arch.png",
+        };
+        loadImageSource(canvas, names[key] || "specimen.png");
+      });
+    });
+
+     el.colsSlider.addEventListener("input", (e) => {
+      state.imageOpts.cols = Number(e.target.value);
+      el.colsVal.textContent = `${state.imageOpts.cols} ch`;
+      handleOpticalParamChange({ forceRescale: true });
+    });
+
+    el.brightnessSlider.addEventListener("input", (e) => {
+      state.imageOpts.brightness = Number(e.target.value);
+      el.brightnessVal.textContent = state.imageOpts.brightness > 0 ? `+${state.imageOpts.brightness}` : `${state.imageOpts.brightness}`;
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.contrastSlider.addEventListener("input", (e) => {
+      state.imageOpts.contrast = Number(e.target.value);
+      el.contrastVal.textContent = state.imageOpts.contrast > 0 ? `+${state.imageOpts.contrast}` : `${state.imageOpts.contrast}`;
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.gammaSlider.addEventListener("input", (e) => {
+      state.imageOpts.gamma = Number(e.target.value) / 100;
+      el.gammaVal.textContent = state.imageOpts.gamma.toFixed(2);
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.sharpnessSlider.addEventListener("input", (e) => {
+      state.imageOpts.sharpness = Number(e.target.value);
+      el.sharpnessVal.textContent = `${state.imageOpts.sharpness}%`;
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.aspectSlider.addEventListener("input", (e) => {
+      state.imageOpts.aspectRatio = Number(e.target.value) / 100;
+      el.aspectVal.textContent = state.imageOpts.aspectRatio.toFixed(2);
+      handleOpticalParamChange({ forceRescale: true });
+    });
+
+    el.rampSelect.addEventListener("change", (e) => {
+      const key = e.target.value;
+      if (key !== "custom" && CHARACTER_RAMPS[key]) {
+        el.customRampInput.value = CHARACTER_RAMPS[key];
+        state.imageOpts.ramp = CHARACTER_RAMPS[key];
+        handleOpticalParamChange({ forceRescale: false });
+      } else {
+        el.customRampInput.focus();
+      }
+    });
+
+    el.customRampInput.addEventListener("input", (e) => {
+      el.rampSelect.value = "custom";
+      state.imageOpts.ramp = e.target.value || " ";
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.invertToggle.addEventListener("change", (e) => {
+      state.imageOpts.invert = e.target.checked;
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.ditherToggle.addEventListener("change", (e) => {
+      state.imageOpts.dither = e.target.checked;
+      handleOpticalParamChange({ forceRescale: false });
+    });
+
+    el.resetImageParamsBtn.addEventListener("click", () => {
+      state.imageOpts.cols = 110;
+      state.imageOpts.brightness = 0;
+      state.imageOpts.contrast = 15;
+      state.imageOpts.gamma = 1.0;
+      state.imageOpts.sharpness = 25;
+      state.imageOpts.aspectRatio = 0.52;
+      state.imageOpts.ramp = CHARACTER_RAMPS.detailed;
+      state.imageOpts.invert = state.surfaceTheme !== "paper";
+      state.imageOpts.dither = true;
+
+      el.colsSlider.value = 110;
+      el.colsVal.textContent = "110 ch";
+      el.brightnessSlider.value = 0;
+      el.brightnessVal.textContent = "0";
+      el.contrastSlider.value = 15;
+      el.contrastVal.textContent = "+15";
+      el.gammaSlider.value = 100;
+      el.gammaVal.textContent = "1.00";
+      el.sharpnessSlider.value = 25;
+      el.sharpnessVal.textContent = "25%";
+      el.aspectSlider.value = 52;
+      el.aspectVal.textContent = "0.52";
+      el.rampSelect.value = "detailed";
+      el.customRampInput.value = CHARACTER_RAMPS.detailed;
+      el.invertToggle.checked = state.imageOpts.invert;
+      el.ditherToggle.checked = true;
+
+      handleOpticalParamChange({ forceRescale: true });
+      showToast("Optical parameters reset to factory defaults.");
+    });
+
+     el.playPauseBtn.addEventListener("click", () => {
+      if (state.isPlaying) {
+        pausePlayback();
+      } else {
+        startPlayback();
+      }
+    });
+
+    el.restartBtn.addEventListener("click", () => {
+      state.currentIndex = 0;
+      state.charAccumulator = 0;
+      state.isComplete = false;
+      el.typedText.textContent = "";
+      el.cursorBlock.style.display = "inline-block";
+      updateProgressUI();
+      startPlayback();
+    });
+
+    el.completeBtn.addEventListener("click", () => {
+      completeInstantly({ silent: false });
+    });
+
+    el.cpsSlider.addEventListener("input", (e) => {
+      state.cps = Number(e.target.value);
+      el.cpsVal.textContent = `${state.cps} c/s`;
+    });
+
+    el.revealModeSelect.addEventListener("change", (e) => {
+      state.revealMode = e.target.value;
+    });
+
+    el.smartSpaceToggle.addEventListener("change", (e) => {
+      state.smartWhitespace = e.target.checked;
+    });
+
+     el.fitScreenToggle.addEventListener("change", (e) => {
+      state.fitToScreen = e.target.checked;
+      if (state.fitToScreen) {
+        el.manualZoomGroup.classList.add("hidden");
+        el.manualZoomGroup.classList.remove("inline-flex");
+        updateAutoFontSize({ force: true });
+      } else {
+        el.manualZoomGroup.classList.remove("hidden");
+        el.manualZoomGroup.classList.add("inline-flex");
+        state.lockedFontSize = state.manualFontSize;
+        el.asciiOutput.style.fontSize = `${state.manualFontSize}px`;
+      }
+    });
+
+    el.zoomOutBtn.addEventListener("click", () => {
+      state.manualFontSize = Math.max(4, state.manualFontSize - 1);
+      state.lockedFontSize = state.manualFontSize;
+      el.fontSizeReadout.textContent = `${state.manualFontSize}px`;
+      el.asciiOutput.style.fontSize = `${state.manualFontSize}px`;
+    });
+
+    el.zoomInBtn.addEventListener("click", () => {
+      state.manualFontSize = Math.min(24, state.manualFontSize + 1);
+      state.lockedFontSize = state.manualFontSize;
+      el.fontSizeReadout.textContent = `${state.manualFontSize}px`;
+      el.asciiOutput.style.fontSize = `${state.manualFontSize}px`;
+    });
+
+     el.copyAsciiBtn.addEventListener("click", () => {
+      if (!state.fullText) return;
+      const tempArea = document.createElement("textarea");
+      tempArea.value = state.fullText;
+      tempArea.style.position = "fixed";
+      tempArea.style.left = "-9999px";
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand("copy");
+        showToast("ASCII plate copied to clipboard.");
+      } catch (err) {
+        showToast("Unable to copy to clipboard.");
+      }
+      document.body.removeChild(tempArea);
+    });
+
+    el.downloadTxtBtn.addEventListener("click", () => {
+      if (!state.fullText) return;
+      const blob = new Blob([state.fullText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const baseName = state.currentFileName.replace(/\.[^/.]+$/, "");
+      a.href = url;
+      a.download = `${baseName}_ascii.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Exported ASCII text file (.txt).");
+    });
+
+    el.downloadPngBtn.addEventListener("click", () => {
+      if (!state.lines.length) return;
+      const exportCanvas = document.createElement("canvas");
+      const ctx = exportCanvas.getContext("2d");
+      const fontSize = 14;
+      const lineHeight = Math.round(fontSize * 1.08);
+      ctx.font = `${fontSize}px "IBM Plex Mono", monospace`;
+      const charW = ctx.measureText("M").width || 8.4;
+
+      const pad = 28;
+      exportCanvas.width = Math.ceil(state.maxCols * charW + pad * 2);
+      exportCanvas.height = Math.ceil(state.lines.length * lineHeight + pad * 2);
+
+      const computed = getComputedStyle(el.terminalViewport);
+      ctx.fillStyle = computed.backgroundColor || "#faf8f2";
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+      ctx.fillStyle = computed.color || "#1b1915";
+      ctx.font = `${fontSize}px "IBM Plex Mono", monospace`;
+      ctx.textBaseline = "top";
+
+      for (let i = 0; i < state.lines.length; i++) {
+        ctx.fillText(state.lines[i], pad, pad + i * lineHeight);
+      }
+
+      const url = exportCanvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      const baseName = state.currentFileName.replace(/\.[^/.]+$/, "");
+      a.href = url;
+      a.download = `${baseName}_ascii_plate.png`;
+      a.click();
+      showToast("Rendered PNG plate snapshot downloaded.");
+    });
+
+     window.addEventListener("pointerdown", () => {
+      if (!audioEngine.muted && audioEngine.isSuspended()) {
+        audioEngine.init();
+        checkAudioBanner();
+      }
+    }, { passive: true });
+
+    window.addEventListener("resize", () => {
+      if (state.fitToScreen) updateAutoFontSize({ force: true });
+    });
+
+     audioEngine.setProfile(el.soundProfileSelect.value);
+    applySurfaceTheme("paper");
+    const initialPlate = generateSpecimenCanvas("sphere");
+    loadImageSource(initialPlate, "plate_a_sphere.png");
+  </script>
+</body>
+</html>
